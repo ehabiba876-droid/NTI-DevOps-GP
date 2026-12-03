@@ -102,3 +102,58 @@ Application configuration is passed through environment variables in `docker-com
 Never commit real passwords or secrets to GitHub. The `.env` file is excluded using `.gitignore` and `.dockerignore`.
 
 The `.env.example` file provides a template for local configuration and should contain only placeholder credentials.
+
+
+## 11. Application Data Persistence Test
+
+The application supports creating and retrieving messages through:
+
+- `POST /messages` - Stores a message in PostgreSQL.
+- `GET /messages` - Retrieves stored messages.
+
+Example PowerShell request:
+
+```powershell
+Invoke-RestMethod -Uri http://localhost:3000/messages -Method Post -ContentType "application/json" -Body '{"message":"Persistence test"}'
+```
+
+Retrieve messages:
+
+```powershell
+Invoke-RestMethod http://localhost:3000/messages
+```
+
+To verify persistence:
+
+1. Create a message through the application.
+2. Run `docker compose down`.
+3. Run `docker compose up -d`.
+4. Request `GET /messages` again.
+5. Confirm that the original message still exists.
+
+The PostgreSQL named volume `postgres_data` preserves database data when containers are removed and recreated.
+
+Do not use `docker compose down -v` when you want to preserve database data.
+
+## 12. Health Checks and Monitoring Strategy
+
+- **Container health check:** Uses `/healthz` to verify that the Flask application is responding.
+- **AWS Application Load Balancer:** Uses `/healthz` to check application availability.
+- **Monitoring:** Tracks both `/healthz` and `/db-check`.
+
+The `/healthz` endpoint does not depend on PostgreSQL. Therefore, a temporary database outage does not automatically mark the application container or every application instance as unhealthy.
+
+The `/db-check` endpoint monitors database connectivity separately and returns HTTP 500 when the database is unavailable.
+
+This separation helps identify database issues without unnecessarily removing otherwise responsive application instances from service.
+
+## 13. Docker Image Best Practices
+
+- Use `python:3.12-slim` to reduce image size.
+- Install dependencies using `pip --no-cache-dir`.
+- Use `.dockerignore` to exclude unnecessary files from the build context.
+- Run the application as a non-root user (`appuser`).
+- Use environment variables for configuration.
+- Use Gunicorn with two workers instead of Flask's development server.
+- Use Docker Compose health checks for application and database services.
+
