@@ -394,3 +394,131 @@ Planned components include:
 - Runtime secrets retrieval.
 - Host security hardening.
 - Application deployment and validation.
+
+
+## 26. Task 3 – Configure, Deploy and Operate with Ansible
+
+### 26.1 Overview
+
+Task 3 automates application server configuration and deployment using Ansible.
+
+The objective is to reduce manual configuration and provide a repeatable deployment process for the Flask application running in Docker on AWS infrastructure.
+
+The Ansible project is organized into reusable roles and playbooks.
+
+### 26.2 Ansible Project Structure
+
+The project uses the following components:
+
+- `inventory/`: Defines target hosts and server groups.
+- `playbooks/`: Contains the main automation playbooks.
+- `roles/`: Contains reusable configuration roles.
+- `requirements/`: Defines required Ansible collections and dependencies.
+- `ansible`: Contains Ansible configuration.
+
+### 26.3 Playbooks
+
+The project includes the following playbooks:
+
+**Database Configuration**
+- Configures the application database user.
+- Applies database connection and schema privileges.
+
+**Application Deployment**
+- Deploys the Flask application container on application servers.
+
+**Application Server Configuration**
+- Applies common, security, Docker, application, and NGINX roles.
+
+**SSM-Based Server Configuration**
+- Supports running the configuration locally on an EC2 instance through an AWS Systems Manager-based access workflow.
+
+### 26.4 Reusable Ansible Roles
+
+**Common Role**
+- Updates installed operating system packages.
+- Installs common utilities.
+- Configures and enables Chrony for time synchronization.
+
+**Security Role**
+- Included in the application server configuration workflow.
+- Detailed security controls should be documented after validation.
+
+**Docker Role**
+- Installs Docker and required Python dependencies.
+- Configures Docker logging using the local logging driver.
+- Limits container logs to 10 MB per file and retains three files.
+- Enables Docker and configures live restore.
+
+**Application Role**
+- Retrieves database credentials from AWS Secrets Manager.
+- Generates the application environment file using an Ansible template.
+- Applies restrictive file permissions (`0600`).
+- Authenticates with Amazon ECR.
+- Pulls the configured application image.
+- Runs the Flask container with an automatic restart policy.
+- Configures a container health check and memory limit.
+
+**Database Role**
+- Retrieves RDS master and application credentials from AWS Secrets Manager.
+- Downloads the Amazon RDS CA bundle.
+- Creates a restricted application database user.
+- Grants database connection and schema privileges.
+- Uses SSL certificate verification for database connections.
+
+**NGINX Role**
+- Included in the application server configuration workflow.
+- Reverse proxy and TLS settings are documented after reviewing and validating the role configuration.
+
+### 26.5 Secrets Management
+
+Sensitive database credentials are retrieved at runtime from AWS Secrets Manager.
+
+Ansible uses `no_log: true` for sensitive tasks to prevent credentials from appearing in task output.
+
+The application environment file is generated using a Jinja2 template and stored with restrictive permissions.
+
+AWS credentials are not intended to be committed to the GitHub repository.
+
+### 26.6 Application Container Configuration
+
+The application image is retrieved from Amazon ECR.
+
+The container configuration includes:
+
+- Automatic restart using `unless-stopped`.
+- Localhost-only application port publishing.
+- Container memory limit.
+- Docker health check using `/healthz`.
+- Persistent application configuration through the generated environment file.
+
+### 26.7 Execution and Validation
+
+The playbooks can be executed independently according to their target roles and responsibilities.
+
+Validation should include:
+
+- Successful Ansible playbook execution.
+- Successful application container startup.
+- Successful application health check.
+- Database connectivity.
+- Idempotency verification through a second playbook run.
+- Security and TLS validation.
+
+### 26.8 Design Decisions
+
+Ansible roles were selected to separate infrastructure configuration into reusable components.
+
+AWS Secrets Manager was selected to retrieve sensitive credentials at runtime instead of storing them in source code.
+
+Amazon ECR was selected as the Docker image registry.
+
+Docker was used to package and run the Flask application consistently.
+
+Amazon RDS PostgreSQL was used as the managed database service, with restricted application database permissions and SSL certificate verification.
+
+### 26.9 Implementation Status
+
+The Ansible playbooks and reusable role configurations are included in the repository.
+
+Features requiring runtime or end-to-end validation are documented separately and should not be considered verified until supporting evidence is collected.
