@@ -1,0 +1,76 @@
+---
+- name: Retrieve RDS master credentials
+  ansible.builtin.set_fact:
+    database_rds_master_secret: >-
+      {{ lookup('amazon.aws.secretsmanager_secret',
+                secrets_manager_secret_name,
+                region=aws_region) | from_json }}
+  no_log: true
+
+- name: Retrieve application database credentials
+  ansible.builtin.set_fact:
+    database_app_secret: >-
+      {{ lookup('amazon.aws.secretsmanager_secret',
+                app_db_secret_name,
+                region=aws_region) | from_json }}
+  no_log: true
+
+- name: Install PostgreSQL Python driver
+  ansible.builtin.dnf:
+    name: python3-psycopg2
+    state: present
+
+- name: Download Amazon RDS CA bundle
+  ansible.builtin.get_url:
+    url: https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem
+    dest: /etc/ssl/certs/rds-global-bundle.pem
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Create restricted application database user
+  community.postgresql.postgresql_user:
+    login_host: "{{ rds_endpoint }}"
+    login_port: "{{ rds_port }}"
+    login_user: "{{ database_rds_master_secret.username }}"
+    login_password: "{{ database_rds_master_secret.password }}"
+    login_db: postgres
+    name: "{{ database_app_secret.username }}"
+    password: "{{ database_app_secret.password }}"
+    state: present
+    role_attr_flags: LOGIN
+    ssl_mode: verify-full
+    ca_cert: /etc/ssl/certs/rds-global-bundle.pem
+  no_log: true
+
+- name: Grant application database connection
+  community.postgresql.postgresql_privs:
+    login_host: "{{ rds_endpoint }}"
+    login_port: "{{ rds_port }}"
+    login_user: "{{ database_rds_master_secret.username }}"
+    login_password: "{{ database_rds_master_secret.password }}"
+    login_db: postgres
+    type: database
+    objs: "{{ database_app_secret.dbname }}"
+    roles: "{{ database_app_secret.username }}"
+    privs: CONNECT
+    state: present
+    ssl_mode: verify-full
+    ca_cert: /etc/ssl/certs/rds-global-bundle.pem
+  no_log: true
+
+- name: Grant application access to public schema
+  community.postgresql.postgresql_privs:
+    login_host: "{{ rds_endpoint }}"
+    login_port: "{{ rds_port }}"
+    login_user: "{{ database_rds_master_secret.username }}"
+    login_password: "{{ database_rds_master_secret.password }}"
+    login_db: "{{ database_app_secret.dbname }}"
+    type: schema
+    objs: public
+    roles: "{{ database_app_secret.username }}"
+    privs: USAGE,CREATE
+    state: present
+    ssl_mode: verify-full
+    ca_cert: /etc/ssl/certs/rds-global-bundle.pem
+  no_log: true

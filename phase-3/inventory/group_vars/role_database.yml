@@ -1,0 +1,4 @@
+---
+# RDS is a managed AWS service, not an EC2 host.
+# This group is retained for future database-related automation.
+server_role: database

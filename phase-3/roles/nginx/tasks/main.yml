@@ -1,0 +1,76 @@
+---
+- name: Install NGINX
+  ansible.builtin.dnf:
+    name: nginx
+    state: present
+
+- name: Create TLS certificate directory
+  ansible.builtin.file:
+    path: /etc/pki/tls/certs
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Create TLS private key directory
+  ansible.builtin.file:
+    path: /etc/pki/tls/private
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Generate internal TLS private key
+  community.crypto.openssl_privatekey:
+    path: "{{ nginx_tls_key }}"
+    type: RSA
+    size: 2048
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Restart nginx
+
+- name: Generate certificate signing request
+  community.crypto.openssl_csr:
+    path: "{{ nginx_tls_cert }}.csr"
+    privatekey_path: "{{ nginx_tls_key }}"
+    common_name: nti-devops-internal
+    subject_alt_name:
+      - DNS:localhost
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Generate internal self-signed certificate
+  community.crypto.x509_certificate:
+    path: "{{ nginx_tls_cert }}"
+    csr_path: "{{ nginx_tls_cert }}.csr"
+    privatekey_path: "{{ nginx_tls_key }}"
+    provider: selfsigned
+    selfsigned_not_after: "+365d"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart nginx
+
+- name: Configure NGINX reverse proxy
+  ansible.builtin.template:
+    src: nti-devops.conf.j2
+    dest: /etc/nginx/conf.d/nti-devops.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: nginx -t -c /etc/nginx/nginx.conf
+  notify: Restart nginx
+
+- name: Allow NGINX to connect to the application through SELinux
+  ansible.posix.seboolean:
+    name: httpd_can_network_connect
+    state: true
+    persistent: true
+
+- name: Enable and start NGINX
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true

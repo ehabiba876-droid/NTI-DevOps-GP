@@ -1,0 +1,6 @@
+---
+- name: Configure application database user
+  hosts: role_app
+  become: true
+  roles:
+    - database

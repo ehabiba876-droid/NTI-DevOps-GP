@@ -1,0 +1,72 @@
+---
+- name: Retrieve application database credentials
+  ansible.builtin.set_fact:
+    app_db_credentials: >-
+      {{ lookup('amazon.aws.secretsmanager_secret',
+                app_db_secret_name,
+                region=aws_region) | from_json }}
+  no_log: true
+  when: app_deploy_enabled | bool
+
+- name: Set application database connection variables
+  ansible.builtin.set_fact:
+    app_db_user: "{{ app_db_credentials.username }}"
+    app_db_password: "{{ app_db_credentials.password }}"
+    app_db_name: "{{ app_db_credentials.dbname }}"
+  no_log: true
+  when: app_deploy_enabled | bool
+
+- name: Create application configuration directory
+  ansible.builtin.file:
+    path: "{{ app_config_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  when: app_deploy_enabled | bool
+
+- name: Create application environment file
+  ansible.builtin.template:
+    src: app.env.j2
+    dest: "{{ app_env_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  when: app_deploy_enabled | bool
+
+- name: Log in to Amazon ECR
+  community.docker.docker_login:
+    registry_url: "{{ ecr_registry }}"
+    username: AWS
+    password: >-
+      {{ lookup('ansible.builtin.pipe',
+                'aws ecr get-login-password --region ' ~ aws_region) }}
+    config_path: /root/.docker/config.json
+    reauthorize: true
+  no_log: true
+  when: app_deploy_enabled | bool
+
+- name: Run Flask application container
+  community.docker.docker_container:
+    name: "{{ app_container_name }}"
+    image: "{{ ecr_registry }}/{{ ecr_repository }}:{{ app_image_tag }}"
+    pull: always
+    state: started
+    restart_policy: unless-stopped
+    env_file: "{{ app_env_file }}"
+    published_ports:
+      - "127.0.0.1:{{ app_port }}:{{ app_port }}"
+    memory: "{{ app_container_memory }}"
+    init: true
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:{{ app_port }}/healthz')"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+  when: app_deploy_enabled | bool

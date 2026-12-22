@@ -1,0 +1,6 @@
+---
+- name: Deploy application
+  hosts: role_app
+  become: true
+  roles:
+    - app

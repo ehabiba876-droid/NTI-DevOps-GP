@@ -1,0 +1,4 @@
+---
+server_role: app
+ansible_connection: amazon.aws.aws_ssm
+ansible_user: ec2-user

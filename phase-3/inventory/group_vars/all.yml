@@ -1,0 +1,39 @@
+---
+aws_region: us-east-1
+system_update_enabled: false
+project_name: NTI-DevOps
+
+# Application
+app_name: nti-devops-app
+app_port: 3000
+app_image_name: nti-devops-app
+app_image_tag: task3
+app_container_name: nti-devops-app
+
+# NGINX
+nginx_http_port: 80
+nginx_https_port: 443
+nginx_server_name: "_"
+nginx_client_max_body_size: 10m
+
+# AWS - fill these before deployment
+ecr_registry: "901217266623.dkr.ecr.us-east-1.amazonaws.com"
+ecr_repository: nti-devops-app
+secrets_manager_secret_name: "rds!db-aeb27f7d-ff81-47bf-9eb5-48d36fd0b012"
+app_db_secret_name: "nti-devops/app-db-credentials"
+rds_endpoint: "nti-devops-db.cypcskwkc68l.us-east-1.rds.amazonaws.com"
+rds_port: 5432
+
+# SSM connection plugin requires an S3 bucket for file transfer.
+ansible_aws_ssm_bucket_name: "nti-devops-901217266623-us-east-1-901217266623-us-east-1-an"
+ansible_aws_ssm_region: us-east-1
+
+# Runtime paths
+app_config_dir: /opt/nti-devops
+app_env_file: /opt/nti-devops/.env
+nginx_config_dir: /etc/nginx/conf.d
+app_db_name: postgres
+nginx_tls_cert: /etc/pki/tls/certs/nti-devops-internal.crt
+nginx_tls_key: /etc/pki/tls/private/nti-devops-internal.key
+app_deploy_enabled: false
+app_container_memory: 384M

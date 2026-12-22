@@ -1,0 +1,12 @@
+---
+- name: Configure NTI application server through SSM
+  hosts: localhost
+  connection: local
+  become: true
+
+  roles:
+    - common
+    - security
+    - docker
+    - app
+    - nginx

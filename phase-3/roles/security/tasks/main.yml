@@ -1,0 +1,47 @@
+---
+- name: Install security firewall
+  ansible.builtin.dnf:
+    name: firewalld
+    state: present
+
+- name: Configure SSH hardening
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/00-nti-hardening.conf
+    owner: root
+    group: root
+    mode: "0600"
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+  notify: Restart sshd
+
+- name: Enable and start firewalld
+  ansible.builtin.service:
+    name: firewalld
+    state: started
+    enabled: true
+
+- name: Allow HTTP inbound in public zone
+  ansible.posix.firewalld:
+    zone: public
+    service: http
+    permanent: true
+    immediate: true
+    state: enabled
+
+- name: Allow HTTPS inbound in public zone
+  ansible.posix.firewalld:
+    zone: public
+    service: https
+    permanent: true
+    immediate: true
+    state: enabled
+
+- name: Remove SSH inbound service from public zone
+  ansible.posix.firewalld:
+    zone: public
+    service: ssh
+    permanent: true
+    immediate: true
+    state: disabled
